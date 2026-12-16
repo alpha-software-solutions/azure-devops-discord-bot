@@ -1,8 +1,3 @@
-> [!WARNING]
-> This repository is deprecated and no longer maintained here. The project has moved to [alpha-software-solutions/azure-devops-discord-bot](https://github.com/alpha-software-solutions). It remains to be open source, so feel free to report any issues and / or contribute via pull requests.
-
-## NOTE: This was a personal project of mine that I started some time ago, but as life got busy, I stopped working on it - I decided to just publish it here in case someone may some day pick it up and perhaps finish it as I think it can come out helpful for some. I may or may not occasionally commit something here (though, unlikely).
-
 # Azure DevOps Discord Bot
 
 Azure DevOps Bot is a Discord bot built using .NET 11 that integrates with Azure DevOps to provide slash commands for interacting with backlog items, configuring organization links, and removing them. Additionally, the bot includes an API endpoint to send notifications about pull request creations directly to Discord channels.
