@@ -17,10 +17,10 @@ variables:
 
 steps:
 - task: UseDotNet@2
-  displayName: 'Install .NET 9 SDK'
+  displayName: 'Install .NET 11 SDK'
   inputs:
     packageType: 'sdk'
-    version: '9.x'
+    version: '11.x'
 
 - checkout: self
   displayName: 'Checkout repository'
@@ -54,21 +54,8 @@ steps:
   name: 'DotnetBuild'
   displayName: 'dotnet build $(buildConfiguration)'
 
-- task: DotNetCoreCLI@2
-  inputs:
-    command: 'test'
-    projects: '$(solution)'
-    arguments: '--configuration $(buildConfiguration) --filter "Category=UnitTest'
-  name: 'RunUnitTests'
-  displayName: 'Run unit tests'
-
-- task: DotNetCoreCLI@2
-  inputs:
-    command: 'test'
-    projects: '$(solution)'
-    arguments: '--configuration $(buildConfiguration) --filter "Category=IntegrationTest'
-  name: 'RunIntegrationTests'
-  displayName: 'Run integration tests'
+- script: dotnet test --configuration $(buildConfiguration)
+  displayName: 'Run tests'
 
 - task: DotNetCoreCLI@2
   inputs:
