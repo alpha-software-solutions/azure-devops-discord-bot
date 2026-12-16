@@ -1,3 +1,6 @@
+> [!WARNING]
+> **This repository is deprecated and no longer maintained here.** I am moving my projects to the [alpha-software-solutions](https://github.com/alpha-software-solutions) GitHub organization, and this project has moved there as well. Please use that organization for the latest code, issues and pull requests.
+
 ## NOTE: This was a personal project of mine that I started some time ago, but as life got busy, I stopped working on it - I decided to just publish it here in case someone may some day pick it up and perhaps finish it as I think it can come out helpful for some. I may or may not occasionally commit something here (though, unlikely).
 
 # Azure DevOps Discord Bot
