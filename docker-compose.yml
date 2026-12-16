@@ -1,26 +1,33 @@
-version: '3.8'
-
 services:
   discord-db:
-    image: postgres:latest
+    image: postgres:19-alpine
     container_name: discord-db-container
+    restart: unless-stopped
     env_file:
       - .env
       - .env.override
     ports:
-      - "${PUBLIC_POSTGRES_PORT}:5432"
+      - "127.0.0.1:${PUBLIC_POSTGRES_PORT}:5432"
     networks:
       - discord-network
     volumes:
-      - discord_postgres_data:/var/lib/postgresql/data
+      - discord_postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   azure-devops-discord-bot:
+    image: ghcr.io/alpha-software-solutions/azure-devops-discord-bot:latest
+    # Used instead of the published image when running with --build
     build:
       context: .
-      dockerfile: Azure.Discord.Bot.Service/Dockerfile
+      dockerfile: src/Azure.Discord.Bot.Service/Dockerfile
       args:
         BUILD_CONFIGURATION: ${BUILD_CONFIGURATION}
     container_name: azure-devops-discord-bot-container
+    restart: unless-stopped
     env_file:
       - .env
       - .env.override
@@ -29,7 +36,8 @@ services:
     networks:
       - discord-network
     depends_on:
-      - discord-db
+      discord-db:
+        condition: service_healthy
 
 networks:
   discord-network:
