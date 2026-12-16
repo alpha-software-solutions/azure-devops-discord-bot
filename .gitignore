@@ -623,3 +623,6 @@ appsettings.Production.json
 
 **/config.dump.txt
 .env.override
+
+# Local SQLite database of the bot
+azure-discord-bot.db*
