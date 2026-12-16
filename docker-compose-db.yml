@@ -1,18 +1,17 @@
-version: '3.8'
-
 services:
   discord-db:
-    image: postgres:latest
+    image: postgres:19-alpine
     container_name: discord-db-container
+    restart: unless-stopped
     env_file:
       - .env
       - .env.override
     ports:
-      - "${PUBLIC_POSTGRES_PORT}:5432"
+      - "127.0.0.1:${PUBLIC_POSTGRES_PORT}:5432"
     networks:
       - discord-network
     volumes:
-      - discord_postgres_data:/var/lib/postgresql/data
+      - discord_postgres_data:/var/lib/postgresql
 
 
 networks:
