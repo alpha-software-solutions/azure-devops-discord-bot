@@ -5,7 +5,7 @@
 
 # Azure DevOps Discord Bot
 
-Azure DevOps Bot is a Discord bot built using .NET 9 that integrates with Azure DevOps to provide slash commands for interacting with backlog items, configuring organization links, and removing them. Additionally, the bot includes an API endpoint to send notifications about pull request creations directly to Discord channels.
+Azure DevOps Bot is a Discord bot built using .NET 11 that integrates with Azure DevOps to provide slash commands for interacting with backlog items, configuring organization links, and removing them. Additionally, the bot includes an API endpoint to send notifications about pull request creations directly to Discord channels.
 
 ## Features
 
@@ -23,44 +23,81 @@ Azure DevOps Bot is a Discord bot built using .NET 9 that integrates with Azure 
 
 ## Getting Started
 
-### Prerequisites
-- [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
-- [Docker](https://www.docker.com/)
-- [Discord bot token](https://discord.com/developers/applications) with proper permissions for slash commands.
-- [Azure DevOps Personal Access Token (PAT)](https://learn.microsoft.com/en-us/azure/devops/organizations/accounts/use-personal-access-tokens-to-authenticate) for API access.
+### Create the Discord bot
 
-### Installation
+1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications).
+2. On its **Bot** page, copy the token and enable all three **Privileged Gateway Intents** (Presence, Server Members and Message Content). Discord refuses the connection without them.
+3. On the **OAuth2** page, generate an invite URL with the `bot` and `applications.commands` scopes and the **View Channels**, **Send Messages** and **Embed Links** permissions, and open it to add the bot to your server.
+
+You also need an [Azure DevOps Personal Access Token (PAT)](https://learn.microsoft.com/en-us/azure/devops/organizations/accounts/use-personal-access-tokens-to-authenticate), which the bot asks for when you link an organization.
+
+### Run it with Docker
+
+The image is published for `linux/amd64` and `linux/arm64`. This is all you need to run the bot, with its data stored in a SQLite database in the `azure-discord-bot` volume:
+
+```bash
+docker run -d --name azure-devops-discord-bot --restart unless-stopped \
+  -p 8080:8080 \
+  -v azure-discord-bot:/app/data \
+  -e Application__DiscordToken="<your Discord bot token>" \
+  ghcr.io/alpha-software-solutions/azure-devops-discord-bot:latest
+```
+
+The API is then available at http://localhost:8080/swagger/, and `docker logs azure-devops-discord-bot` shows whether the bot has connected to Discord. Azure DevOps has to be able to reach the API to send notifications, so put it behind a reverse proxy with HTTPS if you want to use those.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `Application__DiscordToken` | | Discord bot token. Required. |
+| `Application__ApiKey` | | Optional API key that is accepted for every server, next to each server's own key. |
+| `Application__DatabaseProvider` | `SQLite` | `SQLite` or `Npgsql` (PostgreSQL). |
+| `ConnectionStrings__SQLite` | `Data Source=data/azure-discord-bot.db` | Used with `SQLite`. |
+| `ConnectionStrings__Npgsql` | | Used with `Npgsql`, for example `Host=db;Database=discorddb;Username=discord;Password=discord`. |
+
+The database contains the Azure DevOps tokens you link, unencrypted, so keep it private.
+
+### Run it with Docker Compose and PostgreSQL
 
 1. Clone the repository:
 
 ```bash
-git clone https://github.com/armanossiloko/azure-devops-discord-bot.git
+git clone https://github.com/alpha-software-solutions/azure-devops-discord-bot.git
 cd azure-devops-discord-bot
 ```
 
-2. Configure environment variables by creating an `.env.override` file (the name is predefined in the `docker-compose.yml`). There you can overwrite any of the variables set in the `.env` file, for example:
+2. Create an `.env.override` file (the name is predefined in the `docker-compose.yml`). Only the token is required, but you can override any of the variables set in the `.env` file there:
+
 ```
-APPLICATION__DISCORDTOKEN="<hello world>"
-APPLICATION__DATABASEPROVIDER="Npgsql"
-
-# Set the Postgres connection string to that of the Postgres container
-CONNECTIONSTRINGS__NPGSQL="Host=discord-db;Port=5432;Database=discorddb;Username=discord;Password=discord;"
-
-# This will expose the Postgres database at port 25432
-PUBLIC_POSTGRES_PORT=25432
+APPLICATION__DISCORDTOKEN="<your Discord bot token>"
 
 # This will expose the .NET API at port 50000, making it accessible at http://localhost:50000/
 PUBLIC_BOT_PORT=50000
 ```
 
-3. Boot everything up by using a `docker-compose` command and providing the `--env-file` so that the public port mapping can be set:
+3. Start everything. Both files are passed so that the port mappings can be set:
 
 ```bash
-docker-compose --env-file ./.env.override up -d
+docker compose --env-file .env --env-file .env.override up -d
 ```
 
-4. With the given `.env.override` example before, you should now be able to access the API via http://localhost:50000/swagger/
+Add `--build` to build the image from the source code instead of using the published one.
 
+4. With the given `.env.override` example, you should now be able to access the API via http://localhost:50000/swagger/
+
+### Development
+
+You need the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0), and [Docker](https://www.docker.com/) for the integration tests.
+
+```bash
+dotnet run --project src/Azure.Discord.Bot.Service -- --Application:DiscordToken="<your Discord bot token>"
+dotnet test
+```
+
+Each database provider has its own migrations, so add a new one for both:
+
+```bash
+dotnet ef migrations add <Name> -s src/Azure.Discord.Bot.Service -p src/Azure.Discord.Bot.DataAccess.Sqlite -- --Application:DatabaseProvider=SQLite
+dotnet ef migrations add <Name> -s src/Azure.Discord.Bot.Service -p src/Azure.Discord.Bot.DataAccess.Npgsql -- --Application:DatabaseProvider=Npgsql
+```
 
 ### Usage
 
@@ -93,7 +130,9 @@ To enable Azure DevOps to send pull request notifications to a Discord channel, 
 https://<your-api-server>/api/notifications/pulls/created
 ```
 
-4. Call `/subscribe` in one of your Discord text channels (you first need to have an organization linked using `/link`) and subscribe to an event type (e.g `git.pullrequest.created`).
+4. Run `/regenerate-api-key` in your Discord server to get its API key, and add it to the **HTTP headers** of the web hook as `X-API-Key: <key>`. Requests without a valid key are rejected.
+
+5. Call `/subscribe` in one of your Discord text channels (you first need to have an organization linked using `/link`) and subscribe to an event type (e.g `git.pullrequest.created`).
 
 Once a pull request is created, Azure DevOps will send an HTTP request to the given endpoint, and the Discord bot is expected to handle that by sending a notification messaged in the Discord channel specified in the `/subscribe` command
 
