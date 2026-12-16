@@ -1,103 +1,72 @@
-﻿using Azure.Discord.Bot.Service;
-using Azure.Discord.Bot.Service.Configuration;
+using Azure.Discord.Bot.Service;
+using Azure.Discord.Bot.Service.Workers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
-using Serilog;
+using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.PostgreSql;
-using Xunit.Abstractions;
 
 namespace Azure.Discord.Bot.Integration.Tests;
 
-public class DiscordFactory : WebApplicationFactory<IProgram>, IAsyncLifetime
+/// <summary>
+/// Runs the API against a real database, without connecting to Discord.
+/// </summary>
+/// <remarks>
+/// One factory (and so one database) is created per test class, not per test method.
+/// </remarks>
+public abstract class DiscordFactory : WebApplicationFactory<IProgram>, IAsyncLifetime
 {
-	/// <remarks>
-	///     The scope of a <see cref="_dbContainer"/> is per test class, not per test method!
-	/// </remarks>
-	private readonly PostgreSqlContainer _dbContainer = new PostgreSqlBuilder()
-		.WithUsername("discord")
-		.WithPassword("discord")
-		.WithDatabase("discorddb")
-		.Build();
-	private readonly IMessageSink _messageSink;
+	protected abstract string DatabaseProvider { get; }
 
-	public DiscordFactory(IMessageSink messageSink)
-	{
-		_messageSink = messageSink;
-	}
+	protected abstract string ConnectionString { get; }
 
-	protected override IWebHostBuilder? CreateWebHostBuilder()
-	{
-		var builder = base.CreateWebHostBuilder();
-		//builder.UseEnvironment();
-		return builder;
-	}
-
-	protected override IHost CreateHost(IHostBuilder builder)
-	{
-		builder.UseSerilog((_, loggerConfiguration) =>
-		{
-			loggerConfiguration.WriteTo.Console();
-			loggerConfiguration.WriteTo.TestOutput(_messageSink);
-		});
-
-		return base.CreateHost(builder);
-	}
+	public virtual ValueTask InitializeAsync() => ValueTask.CompletedTask;
 
 	protected override void ConfigureWebHost(IWebHostBuilder builder)
 	{
-		builder.ConfigureLogging(logging =>
-		{
-			logging.ClearProviders();
-			logging.SetMinimumLevel(LogLevel.Trace);
-			logging.AddConsole();
-			//logging.AddXUnit(_output);
-		});
-
-		builder.ConfigureAppConfiguration((ctx, builder) =>
-		{
-			builder.Sources.Clear();
-
-			// Find why .NET prioritizes this fucking dictionary over everything
-			// Also find out why appsettings.ENV.json is not loaded at all even though the environment is set correctly.
-			var defaultConfiguration = new Dictionary<string, string?>()
-			{
-				["ConnectionStrings:Npgsql"] = _dbContainer.GetConnectionString(),
-				[$"{ApplicationOptions.OptionsName}:{nameof(ApplicationOptions.ApiKey)}"] = "",
-				[$"{ApplicationOptions.OptionsName}:{nameof(ApplicationOptions.DiscordToken)}"] = "",
-				[$"{ApplicationOptions.OptionsName}:{nameof(ApplicationOptions.DatabaseProvider)}"] = "PostgreSQL",
-			};
-			builder.AddInMemoryCollection(defaultConfiguration);
-
-			// Tests can be ran from the CLI using one of the following:
-			// - dotnet test -e ASPNETCORE_ENVIRONMENT=Test
-			// - dotnet test --environment ASPNETCORE_ENVIRONMENT=Test
-			// However, for the time being (due to Testcontainers limitations), only PostgreSQL is supported
-			builder.SetBasePath(Directory.GetCurrentDirectory());
-			builder//.AddJsonFile("appsettings.json", optional: true, reloadOnChange: false)
-				.AddJsonFile($"appsettings.{ctx.HostingEnvironment.EnvironmentName}.json", optional: true, reloadOnChange: false);
-			builder.AddEnvironmentVariables();
-		});
+		// Program.cs reads the provider while it is still building the host. UseSetting values are
+		// available by then, the ones added in ConfigureAppConfiguration are not.
+		builder.UseSetting("Application:DatabaseProvider", DatabaseProvider);
+		builder.UseSetting($"ConnectionStrings:{DatabaseProvider}", ConnectionString);
 
 		builder.ConfigureTestServices(services =>
 		{
-			// Remove existing DI registrations
-
-			// Add test DI registrations
+			services.Remove(services.Single(x => x.ImplementationType == typeof(DiscordWorker)));
 		});
 	}
+}
 
-	public async Task InitializeAsync()
+public sealed class SqliteDiscordFactory : DiscordFactory
+{
+	private readonly string _directory = Path.Combine(Path.GetTempPath(), $"azure-discord-bot-{Guid.NewGuid():N}");
+
+	protected override string DatabaseProvider => "SQLite";
+
+	protected override string ConnectionString => $"Data Source={Path.Combine(_directory, "test.db")};Pooling=False";
+
+	public override async ValueTask DisposeAsync()
 	{
-		await _dbContainer.StartAsync();
+		await base.DisposeAsync();
+		if (Directory.Exists(_directory))
+		{
+			Directory.Delete(_directory, recursive: true);
+		}
 	}
+}
 
-	async Task IAsyncLifetime.DisposeAsync()
+public sealed class NpgsqlDiscordFactory : DiscordFactory
+{
+	private readonly PostgreSqlContainer _dbContainer = new PostgreSqlBuilder("postgres:19-alpine").Build();
+
+	protected override string DatabaseProvider => "Npgsql";
+
+	protected override string ConnectionString => _dbContainer.GetConnectionString();
+
+	public override async ValueTask InitializeAsync() => await _dbContainer.StartAsync();
+
+	public override async ValueTask DisposeAsync()
 	{
-		await _dbContainer.StopAsync();
+		await base.DisposeAsync();
+		await _dbContainer.DisposeAsync();
 	}
-
 }
