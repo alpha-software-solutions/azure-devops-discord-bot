@@ -6,6 +6,7 @@ using Azure.Discord.Bot.Service.Middleware;
 using Azure.Discord.Bot.Service.Workers;
 using Discord.Interactions;
 using Discord.WebSocket;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Serilog;
@@ -117,6 +118,17 @@ try
 
 	using (var scope = app.Services.CreateScope())
 	{
+		// SQLite creates the database file, but not the directory it lives in
+		if (provider == "SQLite")
+		{
+			var dataSource = new SqliteConnectionStringBuilder(app.Configuration.GetConnectionString("SQLite")).DataSource;
+			var directory = Path.GetDirectoryName(dataSource);
+			if (!string.IsNullOrEmpty(directory))
+			{
+				Directory.CreateDirectory(directory);
+			}
+		}
+
 		// Run EF Core migrations
 		using (var ctx = scope.ServiceProvider.GetRequiredService<DiscordDbContext>())
 		{
