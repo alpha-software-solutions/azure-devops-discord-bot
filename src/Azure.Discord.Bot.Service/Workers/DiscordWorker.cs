@@ -97,10 +97,6 @@ public class DiscordWorker : BackgroundService
 			await _interactionService.RegisterCommandsGloballyAsync();
 			_logger.LogInformation("InteractionService has been connected.");
 		}
-		catch (ApplicationCommandException ex)
-		{
-			_logger.LogError(ex, "An exception occurred during setup of commands with errors {@Errors}", ex.Errors);
-		}
 		catch (HttpException ex)
 		{
 			_logger.LogError(ex, "An exception occurred during setup of commands with errors {@Errors}", ex.Errors);
