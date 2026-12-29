@@ -156,4 +156,8 @@ Please do make sure to:
 
 ## License
 
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+This project is licensed under the MIT License with an added attribution condition. You may use, fork and modify it, but you must give visible credit to the original project and say so if you changed it, for example in your README:
+
+> Based on [Azure DevOps Discord Bot](https://github.com/alpha-software-solutions/azure-devops-discord-bot) by Arman Ossi Loko, with changes.
+
+See the [LICENSE](LICENSE) file for the full terms.

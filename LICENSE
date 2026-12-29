@@ -1,4 +1,4 @@
-MIT License
+MIT License with Attribution
 
 Copyright (c) 2024 Arman Ossi Loko
 
@@ -9,8 +9,27 @@ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
 copies of the Software, and to permit persons to whom the Software is
 furnished to do so, subject to the following conditions:
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. The above copyright notice and this permission notice shall be included in
+   all copies or substantial portions of the Software.
+
+2. Anyone who uses, forks, modifies or distributes the Software, or a work based
+   on it, or who makes it available to others, including as a hosted service,
+   must give visible credit to the original project. The credit must:
+
+   a. name the original project and author, and link to the original repository,
+      for example:
+
+      Based on Azure DevOps Discord Bot by Arman Ossi Loko
+      (https://github.com/alpha-software-solutions/azure-devops-discord-bot)
+
+   b. appear where people who use or receive the work can reasonably find it,
+      such as its README, its documentation, or an "About" page or profile; and
+
+   c. state that changes were made, if the Software was modified.
+
+   The credit must not suggest that the author endorses the work or its use.
+   For private use that is not made available to anyone else, keeping the
+   notices required by condition 1 is sufficient.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
